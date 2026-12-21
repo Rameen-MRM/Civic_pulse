@@ -1,22 +1,22 @@
-# CivicPulse | Week 2 | November 2025
-From this folder, install dependencies once with python -m pip install -r requirements-week2.txt
-Run with the original private LogicVeda ZIP:
-    python load_week2.py "TB_tickets_Nov25_Oct26.zip"
+# Week 2 load and reject checks
 
-The default output is week2.duckdb. An optional second argument selects another database.
-This replaces only tickets_nov25 and rejects_nov25 and appends one week2_run_log entry per successful transaction.
-Keep raw files and databases private. No customer names, phone numbers or customer IDs are imported.
-Repeat-customer analysis will require a separate privacy-safe key.
+Install dependencies once with python -m pip install -r requirements-week2.txt.
+Use a fresh database for this revision. The old November-only tables are historical snapshots.
 
-Verified on the original November file: 2552 read = 2372 loaded + 180 set aside.
-2372 distinct accepted ticket IDs. One log entry in a fresh database.
-Provisional rules: day-first local dates or ISO, blank close allowed, blank plan allowed.
-The first applicable validation failure wins. Keep the first valid occurrence of each ID.
-98 missing areas, 26 negative durations, 56 additional valid occurrences of an ID.
-source_row is the original CSV record number counting the header as 1.
-Use it to inspect the original privately. Rejects retain the unparsed non-customer fields.
+    python load_week2.py TB_tickets_Nov25_Oct26.zip
+    python load_week2.py TB_tickets_Nov25_Oct26.zip week2.duckdb TB_tickets_2025_12.csv
+    python -m unittest test_rejects
 
-Verification SQL:
-    SELECT *, rows_read = rows_loaded + rows_set_aside AS balanced FROM week2_run_log;
-    SELECT reason, count(*) FROM rejects_nov25 GROUP BY reason;
-    SELECT count(*), count(DISTINCT ticket_id) FROM tickets_nov25;
+The first command defaults to November. The second loads December into the same database.
+Keep private archives and databases outside Git. See docs/design.md for proposed rules.
+
+November check after scope filtering: 2552 read = 2119 loaded + 433 set aside.
+The earlier 180 count preceded scope, test and zero-duration checks.
+Breakdown by first reason: 254 out of scope, 98 missing area, 45 duplicate ID,
+27 nonpositive duration and 9 test tickets. Scope exclusions are not data errors.
+
+    SELECT source_file, source_row, reason_code FROM rejects
+    WHERE source_file='TB_tickets_2025_11.csv' AND source_row=68;
+    -- expected missing_area
+    SELECT source_file, reason_code, count(*) FROM rejects GROUP BY 1,2;
+    SELECT *, rows_read=rows_loaded+rows_set_aside AS balanced FROM week2_run_log;
